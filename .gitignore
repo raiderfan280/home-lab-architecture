@@ -1,0 +1,14 @@
+# OS and editor junk
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+
+# Secrets, local configs, and large lab images
+.env
+*.pem
+*.key
+*.ovpn
+*.iso
+*.qcow2
+*.vmdk
