@@ -1,33 +1,25 @@
-# Troubleshooting & Issue Resolution Guide
+# Troubleshooting Guide
 
-## Standard Diagnostic Workflow
-1. **Reproduce & Scope:** Confirm the exact symptom, affected device or service, and whether the issue is isolated to one client/interface or affects multiple targets.
-2. **Check Layer by Layer:** Move systematically from physical link, power, and boot/firmware state to IP/routing/DNS, then to firewall and application/service status.
-3. **Inspect Logs & State:** Review system logs, service status, interface counters, and recent configuration changes before making invasive edits.
-4. **Apply & Validate One Change at a Time:** Test the fix thoroughly and verify that dependent services remain healthy.
-5. **Document the Root Cause:** Record what failed, why it happened, and the exact steps that resolved it.
+## 1. UEFI Secure Boot & Storage Controller Visibility
+- **Symptom:** Local disks do not appear during bare-metal OS installation or pre-boot checks block booting.
+- **Resolution:** Disable UEFI Secure Boot in firmware settings when required and switch the storage controller mode from RAID/Intel RST to AHCI so the installer sees attached drives.
 
-## Common Issue Categories
+## 2. Linux Kernel & Display Initialization (`nomodeset` / GRUB)
+- **Symptom:** Display hangs or shows a black screen during Linux installation or boot.
+- **Resolution:** Append `nomodeset` to the kernel boot parameters to get to a working console, then add `nomodeset` to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and regenerate GRUB (`update-grub`) so the fix persists across reboots.
 
-### Boot, Firmware & Storage
-- **Symptoms:** System fails to POST/boot, drops to firmware/UEFI or bootloader prompt, or cannot detect target drives.
-- **Checks:** Verify boot order and UEFI/BIOS settings, inspect storage controller mode and physical cable/drive connections, and check kernel/bootloader parameters if display or initialization hangs.
-- **Resolution Notes:** Document exact firmware settings changed, drive/controller adjustments made, and boot verification results.
+## 3. Always-On Host Sleep & Power Management
+- **Symptom:** A bare-metal server or lab host becomes unreachable over the network after sitting idle due to sleep/suspend.
+- **Resolution:** Mask systemd sleep/suspend targets (`sleep.target`, `suspend.target`, `hibernate.target`, `hybrid-sleep.target`) on hosts that must stay continuously online.
 
-### Networking, IP & Routing
-- **Symptoms:** Device cannot reach local peers, gateway, management UI, or external network, or experiences intermittent drops.
-- **Checks:** Confirm physical link status and switch port/VLAN assignment, verify IP configuration (DHCP lease vs. static IP, subnet, gateway, DNS), and test connectivity (`ping`, route table, firewall rules).
-- **Resolution Notes:** Record interface or VLAN corrections, address conflicts resolved, and rule adjustments applied.
+## 4. Proxmox Bridges, Out-of-Band Management & IP/DHCP Alignment
+- **Symptom:** Reachability issues or address collisions across Proxmox host interfaces, management interfaces, and local subnets.
+- **Resolution:** Separate out-of-band management (iDRAC) from Proxmox `vmbr0` bridge/guest traffic and verify static IP assignments do not collide with active DHCP scopes.
 
-### Remote Access, Firewall & Services
-- **Symptoms:** Connection refused, timed out, or blocked when reaching management ports, shells, or lab services.
-- **Checks:** Confirm the target service is active and listening on the expected IP and port, check host/network firewall profiles and rules, and verify credentials/keys/permissions.
-- **Resolution Notes:** Capture exact service, port, or firewall changes required to restore access safely.
+## 5. AT&T Gateway, Public-Facing Reachability, SNAT & WatchGuard Policies
+- **Symptom:** External/public-facing access, cascaded routing, or port-specific reachability (such as `ProxMox Server` on TCP `8006`) fails or hits unexpected filtering.
+- **Resolution:** Verify AT&T IP Passthrough (`Passthrough` / `DHCPS-dynamic` / `0:0:10:0` lease) and Cascaded Router settings (`192.168.1.210` / `192.168.100.0/24`), confirm the WatchGuard `External` interface (`192.168.1.210/24`, gateway `192.168.1.254`) and `Proxmox` SNAT (`External -> 192.168.100.2`), and check policy order, source/destination addresses, and IPS/Tor exit node blocking settings in the WatchGuard policy list.
 
-## Postmortem Entry Template
-- **Date:** YYYY-MM-DD
-- **Affected Component:**
-- **Symptom:**
-- **Root Cause:**
-- **Resolution Steps:**
-- **Prevention / Follow-Up:**
+## 6. WatchGuard Firebox T40 Lab Mode (No Feature Key)
+- **Symptom:** Only one outbound connection works, traffic is unexpectedly blocked under an expired subscription, or the appliance needs a clean slate without a feature key.
+- **Resolution:** Use **Static MAC/IP Address Binding** under the Trusted interface advanced settings to control which client uses the single outbound connection, check **WebBlocker** settings when expired features block traffic, and perform a hardware factory reset by holding the reset button at power-on until the Attention light flashes, then power cycling.
